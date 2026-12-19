@@ -156,15 +156,14 @@ function tool_args_assign(obj, k, v) {
 
 // Bootstrap directly from dra_hypergraph.json in the same folder
 (async () => {
-  const res = await fetch("./dra_hypergraph.json");
+  const res = await fetch("../dra_hypergraph.json");
   const spec = await res.json();
   window.DRA_ASP = new DRAHypergraphEngine(spec);
   console.log("[DRA-ASP] Browser runtime ready. Try: window.DRA_ASP.step('Animate Saturn fast')");
 })();
-Use code with caution.
-To hook your 2D/3D canvas up to it, listen for the asp:step event anywhere in your simulation code:
-javascript
-window.addEventListener("asp:step", (e) => {
-  const { tool_call, transition_to } = e.detail;
-  console.log("Canvas executing:", tool_call.name, tool_call.args, "-> state:", transition_to);
-});
+
+// To drive a canvas, listen for the asp:step event anywhere in your sim code:
+//   window.addEventListener("asp:step", (e) => {
+//     const { tool_call, transition_to } = e.detail;
+//     // e.g. execute tool_call.name with tool_call.args, then reflect transition_to
+//   });

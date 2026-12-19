@@ -4,12 +4,12 @@
   "title": "ASP Manifest",
   "description": "An Agent State Protocol state-machine definition: the authoritative control graph a host loads. It declares the agent's role, the typed context, and every state with its goal, the tools legal in that state, and the transitions out of it.",
   "type": "object",
-  "required": ["asp_version", "agent_role", "initial_state", "states"],
+  "required": ["agent_role", "initial_state", "states"],
   "additionalProperties": false,
   "properties": {
     "asp_version": {
       "const": "0.1",
-      "description": "Protocol version this manifest targets."
+      "description": "Protocol version this manifest targets. Optional but RECOMMENDED; when present it must be \"0.1\". The runtime ignores it (the version is advisory), so a bare state machine with no version still loads and validates."
     },
     "agent_role": {
       "type": "string",

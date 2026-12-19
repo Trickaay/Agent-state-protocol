@@ -58,6 +58,14 @@ def main() -> int:
             raise RuntimeError(f"server gave no response; stderr:\n{err}")
         return json.loads(line)
 
+    def send_raw(text: str):
+        proc.stdin.write(text + "\n")
+        proc.stdin.flush()
+        out = proc.stdout.readline()
+        if not out:
+            raise RuntimeError(f"server gave no response; stderr:\n{proc.stderr.read()}")
+        return json.loads(out)
+
     def tool_call(cid: int, name: str, args: dict) -> dict:
         r = send({"jsonrpc": "2.0", "id": cid, "method": "tools/call",
                   "params": {"name": name, "arguments": args}})
@@ -104,6 +112,31 @@ def main() -> int:
               signal.get("get_order_details") == "go", str(signal))
         check("workbench: tool from another state reads 'caution'",
               signal.get("issue_refund") == "caution", str(signal))
+
+        # --- hardened MCP surface ---------------------------------------- #
+        p = send({"jsonrpc": "2.0", "id": 10, "method": "ping", "params": {}})
+        check("ping returns an empty result", p.get("result") == {}, str(p.get("result")))
+
+        um = send({"jsonrpc": "2.0", "id": 11, "method": "no_such_method", "params": {}})
+        check("unknown method -> JSON-RPC error -32601",
+              um.get("error", {}).get("code") == -32601, str(um.get("error")))
+
+        ut = send({"jsonrpc": "2.0", "id": 12, "method": "tools/call",
+                   "params": {"name": "no_such_tool", "arguments": {}}})
+        check("unknown tool -> in-band isError result",
+              ut["result"].get("isError") is True,
+              str(ut["result"].get("content")))
+
+        sc = send({"jsonrpc": "2.0", "id": 13, "method": "tools/call",
+                   "params": {"name": "asp_get_frame", "arguments": {}}})
+        check("tools/call includes structuredContent",
+              isinstance(sc["result"].get("structuredContent"), dict)
+              and sc["result"]["structuredContent"].get("type") == "frame",
+              str(type(sc["result"].get("structuredContent"))))
+
+        bad = send_raw("this is not json")
+        check("malformed line -> JSON-RPC parse error -32700",
+              bad.get("error", {}).get("code") == -32700, str(bad.get("error")))
 
     finally:
         try:

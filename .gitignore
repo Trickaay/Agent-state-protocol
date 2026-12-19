@@ -1,0 +1,16 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+
+# Editors / OS
+.DS_Store
+.vscode/
+.idea/
+
+# ASP runtime output written by the demos / runtime
+asp_trace.jsonl
+commands.jsonl
+telemetry.jsonl

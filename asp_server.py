@@ -487,14 +487,27 @@ def load_manifest(path: str) -> dict:
         return json.load(fh)
 
 
+def make_runtime(spec: dict):
+    """Pick the runtime kind from the document shape: a DRA hypergraph (it has
+    `tvt_transitions` / `carrier`) gets the deterministic DRAHypergraphRuntime;
+    anything else is a states-manifest for SharedASPRuntime. Both present the
+    same get_frame / step / workbench / grid surface, so the server and MCP
+    layers serve either identically. Imported lazily to avoid a circular import.
+    """
+    if "tvt_transitions" in spec or "carrier" in spec:
+        from asp_dra import DRAHypergraphRuntime
+        return DRAHypergraphRuntime(spec)
+    return SharedASPRuntime(spec)
+
+
 def build_server(manifest: dict, host: str = "127.0.0.1", port: int = 8765):
-    """Return a ThreadingHTTPServer with a SharedASPRuntime attached.
+    """Return a ThreadingHTTPServer with the right runtime attached.
 
     A ThreadingHTTPServer serves each request on its own thread; the runtime's
     RLock serialises all state access, so concurrent clients stay consistent.
     """
     httpd = ThreadingHTTPServer((host, port), _Handler)
-    httpd.runtime = SharedASPRuntime(manifest)  # type: ignore[attr-defined]
+    httpd.runtime = make_runtime(manifest)  # type: ignore[attr-defined]
     return httpd
 
 

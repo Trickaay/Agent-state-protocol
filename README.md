@@ -69,6 +69,15 @@ JSON Schema (Draft 2020-12) for every document type, in [`schemas/`](schemas/):
 `asp-manifest`, `asp-frame`, `asp-step`, `asp-hypergraph`. Validate with any
 Draft 2020-12 validator.
 
+## Specification & integration
+
+- **[SPEC.md](SPEC.md)** — the provider-neutral protocol specification: the
+  document types, the guards, the MCP transport binding, and conformance.
+- **[PROVIDERS.md](PROVIDERS.md)** — how to connect ASP to Claude Code, OpenAI
+  Codex, Gemini CLI, OpenCode, or any MCP client.
+- **[CONFORMANCE.md](CONFORMANCE.md)** — the black-box harness that certifies any
+  ASP server (`core` / `roles` / `dra` / `http` levels), in any language.
+
 ## Runtime
 
 - [`asp_server.py`](asp_server.py) — a shared, multi-client runtime: one process

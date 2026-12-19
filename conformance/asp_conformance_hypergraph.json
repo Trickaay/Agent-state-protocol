@@ -1,0 +1,67 @@
+{
+  "carrier": [-1, 0, 1],
+  "fields": {
+    "syntactic": { "id": 0, "meaning": { "-1": "modifier", "0": "entity", "1": "action_verb" } },
+    "temporal":  { "id": 1, "meaning": { "-1": "past", "0": "present", "1": "future_motion" } },
+    "intent":    { "id": 2, "meaning": { "-1": "clear_or_stop", "0": "static_diagram", "1": "animate_or_fly" } }
+  },
+  "equivalence_lexicon": {
+    "orbit":    { "slot": "verb_slot", "bindings": { "syntactic": 1, "temporal": 1, "intent": 1 }, "canonical": "ORBIT" },
+    "animate":  { "slot": "verb_slot", "bindings": { "syntactic": 1, "temporal": 1, "intent": 1 }, "canonical": "ANIMATE" },
+    "fly":      { "slot": "verb_slot", "bindings": { "syntactic": 1, "temporal": 1, "intent": 1 }, "canonical": "FLY" },
+    "explain":  { "slot": "verb_slot", "bindings": { "syntactic": 1, "temporal": 0, "intent": 0 }, "canonical": "DIAGRAM" },
+    "diagram":  { "slot": "verb_slot", "bindings": { "syntactic": 1, "temporal": 0, "intent": 0 }, "canonical": "DIAGRAM" },
+    "workflow": { "slot": "verb_slot", "bindings": { "syntactic": 1, "temporal": 0, "intent": 0 }, "canonical": "WORKFLOW" },
+    "stop":     { "slot": "verb_slot", "bindings": { "syntactic": 1, "temporal": 0, "intent": -1 }, "canonical": "HALT" },
+    "clear":    { "slot": "verb_slot", "bindings": { "syntactic": 1, "temporal": 0, "intent": -1 }, "canonical": "CLEAR" },
+    "saturn":   { "slot": "entity_slot", "bindings": { "syntactic": 0, "temporal": 0, "intent": 0 }, "canonical": "Saturn" },
+    "earth":    { "slot": "entity_slot", "bindings": { "syntactic": 0, "temporal": 0, "intent": 0 }, "canonical": "Earth" },
+    "leapfrog": { "slot": "entity_slot", "bindings": { "syntactic": 0, "temporal": 0, "intent": 0 }, "canonical": "Leapfrog Integrator" },
+    "artemis":  { "slot": "entity_slot", "bindings": { "syntactic": 0, "temporal": 0, "intent": 0 }, "canonical": "Artemis II" },
+    "fast":     { "slot": "modifier_slot", "bindings": { "syntactic": -1, "temporal": 1, "intent": 1 }, "canonical": "HIGH_RATE" },
+    "slow":     { "slot": "modifier_slot", "bindings": { "syntactic": -1, "temporal": -1, "intent": -1 }, "canonical": "LOW_RATE" }
+  },
+  "tvt_transitions": [
+    {
+      "id": "op_animate_entity",
+      "description": "Triggers 2D/3D motion animation when intent=+1 and an entity is bound.",
+      "T_entries": [
+        { "target_node": "asp_action", "alpha": "intent", "source_node": "verb_slot", "beta": "intent", "weight": 1 },
+        { "target_node": "asp_action", "alpha": "temporal", "source_node": "verb_slot", "beta": "temporal", "weight": 1 }
+      ],
+      "guard_condition": { "target_node": "asp_action", "alpha": "intent", "required_sign": 1 },
+      "emit": {
+        "transition_to": "building_visual",
+        "tool_name": "play_2d_animation",
+        "requires_witness": ["entity_slot"]
+      }
+    },
+    {
+      "id": "op_render_diagram",
+      "description": "Renders a static node-and-arrow workflow when verb is present (syntactic=+1) and intent=0.",
+      "T_entries": [
+        { "target_node": "asp_action", "alpha": "syntactic", "source_node": "verb_slot", "beta": "syntactic", "weight": 1 },
+        { "target_node": "asp_action", "alpha": "intent", "source_node": "verb_slot", "beta": "intent", "weight": 1 }
+      ],
+      "guard_condition": { "target_node": "asp_action", "alpha": "syntactic", "required_sign": 1, "exact_intent": 0 },
+      "emit": {
+        "transition_to": "building_visual",
+        "tool_name": "render_workflow",
+        "requires_witness": ["entity_slot"]
+      }
+    },
+    {
+      "id": "op_clear_stage",
+      "description": "Clears the canvas and returns to listening when intent=-1.",
+      "T_entries": [
+        { "target_node": "asp_action", "alpha": "intent", "source_node": "verb_slot", "beta": "intent", "weight": 1 }
+      ],
+      "guard_condition": { "target_node": "asp_action", "alpha": "intent", "required_sign": -1 },
+      "emit": {
+        "transition_to": "listening",
+        "tool_name": "clear_canvas",
+        "requires_witness": []
+      }
+    }
+  ]
+}

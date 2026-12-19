@@ -1,0 +1,30 @@
+{
+  "asp_version": "0.1",
+  "agent_role": "conformance-agent",
+  "initial_state": "start",
+  "context_schema": {
+    "result": "string | null"
+  },
+  "states": {
+    "start": {
+      "goal": "Begin the conformance run.",
+      "allowed_tools": ["noop"],
+      "transitions": [
+        {"target": "working", "condition": "always, to begin the work"}
+      ]
+    },
+    "working": {
+      "goal": "Do the work and record a result into context.",
+      "allowed_tools": ["record_result"],
+      "transitions": [
+        {"target": "done", "condition": "once a result has been recorded"}
+      ]
+    },
+    "done": {
+      "goal": "The conformance run is complete.",
+      "allowed_tools": [],
+      "is_terminal": true,
+      "transitions": []
+    }
+  }
+}

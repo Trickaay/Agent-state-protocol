@@ -1,13 +1,17 @@
 import sys
 import json
 from pathlib import Path
+
+# This demo lives in examples/ but reuses the engine + spec from the repo root.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from dra_asp_engine import DRAHypergraphEngine
 
 BASE_DIR = Path(__file__).parent
+REPO_ROOT = BASE_DIR.parent
 STAGE_HTML = BASE_DIR / "stage.html"
 UI_URI = "ui://asp/stage"
 
-engine = DRAHypergraphEngine(str(BASE_DIR / "dra_hypergraph.json"))
+engine = DRAHypergraphEngine(str(REPO_ROOT / "dra_hypergraph.json"))
 
 TOOLS = [
     {

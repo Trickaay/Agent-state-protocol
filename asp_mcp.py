@@ -27,7 +27,7 @@ from __future__ import annotations
 import json
 import sys
 
-from asp_server import SharedASPRuntime, load_manifest, ASP_VERSION
+from asp_server import SharedASPRuntime, make_runtime, load_manifest, ASP_VERSION
 
 
 TOOLS = [
@@ -58,6 +58,9 @@ TOOLS = [
                     "required": ["name", "args"],
                 },
                 "transition_to": {"type": "string"},
+                "input": {"type": "string",
+                          "description": "Raw input for a DRA machine; the algebra "
+                                         "determines the move deterministically."},
                 "agent_role": {"type": "string"},
             },
         },
@@ -85,41 +88,87 @@ def dispatch(runtime: SharedASPRuntime, name: str, args: dict) -> dict:
     return {"error": f"unknown tool '{name}'"}
 
 
-def serve_stdio(runtime: SharedASPRuntime, infile=None, outfile=None) -> None:
+PROTOCOL_VERSION = "2024-11-05"
+TOOL_NAMES = {t["name"] for t in TOOLS}
+
+
+def _error(code: int, message: str) -> dict:
+    return {"code": code, "message": message}
+
+
+def handle_request(runtime, req: dict):
+    """Resolve one JSON-RPC request to (result, error); exactly one is non-None.
+
+    Tool-level failures (unknown tool, tool raised) are reported IN-BAND as an
+    isError result, per MCP; only protocol-level problems become JSON-RPC errors.
+    """
+    method = req.get("method")
+
+    if method == "initialize":
+        return ({
+            "protocolVersion": PROTOCOL_VERSION,
+            "capabilities": {"tools": {"listChanged": False}},
+            "serverInfo": {"name": "asp-shared", "version": "0.1.0", "asp": ASP_VERSION},
+        }, None)
+
+    if method == "ping":
+        return ({}, None)
+
+    if method == "tools/list":
+        return ({"tools": TOOLS}, None)
+
+    if method == "tools/call":
+        params = req.get("params") or {}
+        name = params.get("name")
+        if name not in TOOL_NAMES:
+            return ({"content": [{"type": "text", "text": f"unknown tool '{name}'"}],
+                     "isError": True}, None)
+        args = params.get("arguments", {}) or {}
+        try:
+            payload = dispatch(runtime, name, dict(args))
+        except Exception as exc:  # noqa: BLE001 -- report any tool failure in-band
+            return ({"content": [{"type": "text", "text": f"tool error: {exc}"}],
+                     "isError": True}, None)
+        return ({
+            "content": [{"type": "text", "text": json.dumps(payload)}],
+            "structuredContent": payload,
+            "isError": False,
+        }, None)
+
+    return (None, _error(-32601, f"method not found: {method}"))
+
+
+def serve_stdio(runtime, infile=None, outfile=None) -> None:
     infile = infile or sys.stdin
     outfile = outfile or sys.stdout
+
+    def write(msg: dict) -> None:
+        outfile.write(json.dumps(msg) + "\n")
+        outfile.flush()
+
     for line in infile:
         line = line.strip()
         if not line:
             continue
-        req = json.loads(line)
-        req_id = req.get("id")
-        method = req.get("method")
-
-        if method == "initialize":
-            res = {
-                "protocolVersion": "2024-11-05",
-                "capabilities": {"tools": {}},
-                "serverInfo": {"name": "asp-shared", "version": "0.1.0",
-                               "asp": ASP_VERSION},
-            }
-        elif method == "tools/list":
-            res = {"tools": TOOLS}
-        elif method == "tools/call":
-            t_name = req["params"]["name"]
-            t_args = req["params"].get("arguments", {}) or {}
-            payload = dispatch(runtime, t_name, dict(t_args))
-            res = {"content": [{"type": "text", "text": json.dumps(payload)}]}
-        elif req_id is None:
-            # A notification (e.g. notifications/initialized) -- no reply.
+        try:
+            req = json.loads(line)
+        except json.JSONDecodeError as exc:
+            write({"jsonrpc": "2.0", "id": None,
+                   "error": _error(-32700, f"parse error: {exc}")})
             continue
-        else:
-            res = {}
 
-        outfile.write(json.dumps({"jsonrpc": "2.0", "id": req_id, "result": res}) + "\n")
-        outfile.flush()
+        req_id = req.get("id")
+        if req_id is None:
+            # A notification (no id), e.g. notifications/initialized -- no reply.
+            continue
+
+        result, error = handle_request(runtime, req)
+        if error is not None:
+            write({"jsonrpc": "2.0", "id": req_id, "error": error})
+        else:
+            write({"jsonrpc": "2.0", "id": req_id, "result": result})
 
 
 if __name__ == "__main__":
     manifest_path = sys.argv[1] if len(sys.argv) > 1 else "manifest.json"
-    serve_stdio(SharedASPRuntime(load_manifest(manifest_path)))
+    serve_stdio(make_runtime(load_manifest(manifest_path)))

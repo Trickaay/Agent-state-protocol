@@ -1,0 +1,37 @@
+{
+  "asp_version": "0.1",
+  "agent_role": "worker",
+  "roles": ["orchestrator", "worker"],
+  "initial_state": "collecting",
+  "context_schema": {
+    "data": "string | null"
+  },
+  "states": {
+    "collecting": {
+      "goal": "Workers gather data; only the orchestrator advances the machine.",
+      "allowed_tools": [
+        {"name": "gather_data", "roles": ["worker"]},
+        {"name": "ping"}
+      ],
+      "transitions": [
+        {"target": "processing", "condition": "once data is gathered", "roles": ["orchestrator"]}
+      ]
+    },
+    "processing": {
+      "goal": "Workers compute; only the orchestrator advances the machine.",
+      "allowed_tools": [
+        {"name": "compute", "roles": ["worker"]},
+        {"name": "ping"}
+      ],
+      "transitions": [
+        {"target": "done", "condition": "once processing is complete", "roles": ["orchestrator"]}
+      ]
+    },
+    "done": {
+      "goal": "The run is complete.",
+      "allowed_tools": [],
+      "is_terminal": true,
+      "transitions": []
+    }
+  }
+}

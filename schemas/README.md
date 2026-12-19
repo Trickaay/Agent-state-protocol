@@ -1,6 +1,6 @@
 # ASP JSON Schemas (v0.1)
 
-JSON Schema (Draft 2020-12) for the three Agent State Protocol document types.
+JSON Schema (Draft 2020-12) for the four Agent State Protocol document types.
 
 | Schema | Document | Direction | Role |
 |---|---|---|---|
@@ -14,7 +14,7 @@ JSON Schema (Draft 2020-12) for the three Agent State Protocol document types.
 These schemas are **faithful to the current prototype** — they validate your existing files — rather than an idealised redesign. Choices worth knowing:
 
 1. **Version field is kept as-is per document.** The manifest uses `asp_version`; the frame/step packets use `asp`. Both are pinned to the constant `"0.1"`. (See *Harmonisations* for unifying these.)
-2. **Tools accept two forms.** `allowed_tools` items may be a bare **string** (just the name, as in `manifest.json`) *or* an **object** `{ "name", "description?", "params?" }` (as in your `asp.frame packet` example). `params` maps an argument name to a type-descriptor string, e.g. `{"order_id": "string"}`. This resolves the shape mismatch between your runtime and your hand-written example without forcing a change.
+2. **Tools accept two forms.** `allowed_tools` items may be a bare **string** (just the name, as in `manifest.json`) *or* an **object** `{ "name", "description?", "params?" }` (as in `asp-frame.example.json`). `params` maps an argument name to a type-descriptor string, e.g. `{"order_id": "string"}`. This resolves the shape mismatch between your runtime and your hand-written example without forcing a change.
 3. **Context types are free-form strings in 0.1.** `context_schema` values are human-readable descriptors (`"string | null"`, `"refund | status | cancel | null"`). The schema checks they're strings, not that a context value matches the descriptor — that's a runtime/validator job for now.
 4. **Transition `condition` is documented as a *soft* guard** — a natural-language condition the agent judges. The runtime enforces only that the chosen target is legal.
 5. **Terminal states can't have transitions.** Enforced in the manifest schema (`is_terminal: true` ⇒ `transitions` must be empty/absent).
@@ -46,10 +46,10 @@ from jsonschema import Draft202012Validator
 
 schema = json.load(open("schemas/asp-frame.schema.json"))
 Draft202012Validator.check_schema(schema)              # the schema is well-formed
-Draft202012Validator(schema).validate(json.load(open("frame.json")))  # the doc conforms
+Draft202012Validator(schema).validate(json.load(open("asp-frame.example.json")))  # the doc conforms
 ```
 
-> **Heads-up (parse bug):** `manifest.json`, `asp.frame packet` and `asp.step packet` currently begin with a stray language-tag line (`json` / `jsonl`) above the `{`. That makes them invalid JSON — strip that first line before validating (or run them through a tool that tolerates it).
+> The example documents — `manifest.json`, `asp-frame.example.json`, `asp-step.example.json`, `dra_hypergraph.json`, `manifest_roles.json` — all validate against these schemas as-is.
 
 ## Harmonisations (optional — your call, not applied here)
 
