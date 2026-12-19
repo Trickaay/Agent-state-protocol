@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.com/asp/0.1/asp-frame.schema.json",
+  "title": "ASP Frame",
+  "description": "Host -> agent. The agent's situation this turn: the current state, its goal, the live context, and only the tools and transitions that are legal here. A frame is the agent's entire visible world for one step.",
+  "type": "object",
+  "required": ["asp", "type", "seq", "current_state", "goal", "context", "allowed_tools", "available_transitions"],
+  "additionalProperties": false,
+  "properties": {
+    "asp": {
+      "const": "0.1",
+      "description": "Protocol version."
+    },
+    "type": {
+      "const": "frame",
+      "description": "Discriminator for the frame packet."
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Monotonic sequence number of this frame within the session."
+    },
+    "agent_role": {
+      "type": "string",
+      "description": "Role the agent plays (echoed from the manifest)."
+    },
+    "current_state": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The state the machine is in."
+    },
+    "goal": {
+      "type": "string",
+      "description": "The current state's goal."
+    },
+    "context": {
+      "type": "object",
+      "description": "Current values of the declared context keys."
+    },
+    "live_telemetry": {
+      "type": ["object", "null"],
+      "description": "Optional host-supplied snapshot of live external state (e.g. spacecraft/sim telemetry)."
+    },
+    "allowed_tools": {
+      "$ref": "#/$defs/toolList",
+      "description": "The only tools callable this turn."
+    },
+    "available_transitions": {
+      "type": "array",
+      "description": "The legal next states and their conditions.",
+      "items": { "$ref": "#/$defs/transition" }
+    },
+    "is_terminal": {
+      "type": "boolean",
+      "description": "True when the machine has reached a final state."
+    }
+  },
+  "$defs": {
+    "transition": {
+      "type": "object",
+      "required": ["target", "condition"],
+      "additionalProperties": false,
+      "properties": {
+        "target": { "type": "string", "minLength": 1 },
+        "condition": { "type": "string", "minLength": 1 },
+        "roles": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "toolList": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/tool" }
+    },
+    "tool": {
+      "oneOf": [
+        { "type": "string", "minLength": 1 },
+        {
+          "type": "object",
+          "required": ["name"],
+          "additionalProperties": false,
+          "properties": {
+            "name": { "type": "string", "minLength": 1 },
+            "description": { "type": "string" },
+            "params": {
+              "type": "object",
+              "additionalProperties": { "type": "string" }
+            },
+            "roles": { "type": "array", "items": { "type": "string" } }
+          }
+        }
+      ]
+    }
+  }
+}

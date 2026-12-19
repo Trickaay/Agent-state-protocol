@@ -1,0 +1,9 @@
+json
+{
+  "mcpServers": {
+    "asp": {
+      "command": "python3",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/asp_runtime.py", "${CLAUDE_PLUGIN_ROOT}/relativity_manifest.json"]
+    }
+  }
+}

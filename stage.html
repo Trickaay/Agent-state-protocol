@@ -1,0 +1,222 @@
+html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>ASP Embodied Stage</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #141820;
+      color: #e6edf3;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+    }
+    #hud {
+      padding: 8px 12px;
+      background: #1c212b;
+      border-bottom: 1px solid #30363d;
+      font-size: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .badge {
+      background: #238636;
+      color: #fff;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-weight: bold;
+    }
+    canvas { flex: 1; width: 100%; display: block; }
+    #tensor-bar {
+      padding: 6px 12px;
+      background: #0d1117;
+      border-top: 1px solid #30363d;
+      font-size: 11px;
+      color: #8b949e;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+  </style>
+</head>
+<body>
+  <div id="hud">
+    <span>ASP STATE: <span id="state-badge" class="badge">listening</span></span>
+    <span id="op-label">DRA + TVT-Core Ready</span>
+  </div>
+  <canvas id="stage"></canvas>
+  <div id="tensor-bar">X_tensor: {} | Y_tensor: {}</div>
+
+  <script>
+    const canvas = document.getElementById("stage");
+    const ctx = canvas.getContext("2d");
+    const stateBadge = document.getElementById("state-badge");
+    const opLabel = document.getElementById("op-label");
+    const tensorBar = document.getElementById("tensor-bar");
+
+    let avatar = { x: 90, targetX: 90 };
+    let activeVisual = { mode: "idle", target: "Relativity Stage", nodes: [], rate: 1 };
+    let angle = 0;
+
+    function resize() {
+      canvas.width = canvas.clientWidth;
+      canvas.height = canvas.clientHeight;
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    // Receive live ASP step packets from Antigravity host via MCP Apps JSON-RPC
+    window.addEventListener("message", (event) => {
+      const msg = event.data;
+      if (!msg || msg.jsonrpc !== "2.0") return;
+
+      if (msg.method === "ui/notifications/tool-result") {
+        const packet = msg.params?.structuredContent;
+        if (!packet) return;
+
+        stateBadge.textContent = packet.transition_to || packet.current_state || "active";
+        opLabel.textContent = `op: ${packet.operator_id || packet.status}`;
+        tensorBar.textContent = `X: ${JSON.stringify(packet.X_tensor)} | Y: ${JSON.stringify(packet.Y_tensor)}`;
+
+        if (packet.tool_call) {
+          const { name, args } = packet.tool_call;
+          avatar.targetX = canvas.width * 0.22;
+
+          if (name === "play_2d_animation") {
+            activeVisual = {
+              mode: "orbit",
+              target: args.target || "Saturn",
+              rate: args.rate === "HIGH_RATE" ? 2.5 : args.rate === "LOW_RATE" ? 0.4 : 1.0,
+              nodes: []
+            };
+          } else if (name === "render_workflow") {
+            activeVisual = {
+              mode: "workflow",
+              target: args.target || "Concept",
+              nodes: packet.custom_nodes || ["Input State", `DRA Map (${args.target})`, "ASP Output"],
+              rate: 0
+            };
+          } else if (name === "clear_canvas") {
+            activeVisual = { mode: "idle", target: "", nodes: [], rate: 0 };
+            avatar.targetX = 90;
+          }
+        }
+      }
+    });
+
+    // Notify Antigravity host that the MCP App UI is initialized
+    window.parent.postMessage({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "ui/initialize",
+      params: {
+        protocolVersion: "2026-01-26",
+        appInfo: { name: "asp-stage", version: "0.1.0" },
+        appCapabilities: {}
+      }
+    }, "*");
+
+    function draw() {
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      // Room background & floor
+      ctx.fillStyle = "#1b202a";
+      ctx.fillRect(0, 0, w, h);
+      const floorY = h - 42;
+      ctx.fillStyle = "#4a3525";
+      ctx.fillRect(0, floorY, w, 42);
+
+      // Whiteboard Frame
+      const bx = w * 0.28, by = 24, bw = w * 0.66, bh = floorY - 56;
+      ctx.fillStyle = "#0b0f17";
+      ctx.fillRect(bx, by, bw, bh);
+      ctx.strokeStyle = "#7c6853";
+      ctx.lineWidth = 4;
+      ctx.strokeRect(bx, by, bw, bh);
+
+      // Render Visual Content inside Whiteboard
+      const cx = bx + bw / 2;
+      const cy = by + bh / 2;
+
+      if (activeVisual.mode === "orbit") {
+        angle += 0.02 * activeVisual.rate;
+        // Central body
+        ctx.fillStyle = "#e3b341";
+        ctx.beginPath();
+        ctx.arc(cx, cy, 22, 0, Math.PI * 2);
+        ctx.fill();
+        // Orbit path
+        ctx.strokeStyle = "rgba(139, 148, 158, 0.35)";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, bw * 0.32, bh * 0.28, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        // Orbiting probe/moon
+        const ox = cx + Math.cos(angle) * (bw * 0.32);
+        const oy = cy + Math.sin(angle) * (bh * 0.28);
+        ctx.fillStyle = "#58a6ff";
+        ctx.beginPath();
+        ctx.arc(ox, oy, 7, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#e6edf3";
+        ctx.font = "13px monospace";
+        ctx.fillText(`SIMULATION: ${activeVisual.target}`, bx + 16, by + 24);
+      } else if (activeVisual.mode === "workflow") {
+        const nodes = activeVisual.nodes;
+        const stepW = bw / (nodes.length + 1);
+        nodes.forEach((label, idx) => {
+          const nx = bx + stepW * (idx + 1);
+          ctx.fillStyle = "#1f6feb";
+          ctx.fillRect(nx - 58, cy - 20, 116, 40);
+          ctx.strokeStyle = "#58a6ff";
+          ctx.strokeRect(nx - 58, cy - 20, 116, 40);
+          ctx.fillStyle = "#fff";
+          ctx.font = "11px monospace";
+          ctx.textAlign = "center";
+          ctx.fillText(label.slice(0, 16), nx, cy + 4);
+          if (idx < nodes.length - 1) {
+            ctx.beginPath();
+            ctx.moveTo(nx + 58, cy);
+            ctx.lineTo(nx + stepW - 58, cy);
+            ctx.stroke();
+          }
+        });
+        ctx.textAlign = "left";
+      } else {
+        ctx.fillStyle = "#484f58";
+        ctx.font = "13px monospace";
+        ctx.fillText("ASP STAGE IDLE — Awaiting DRA hypergraph transition...", bx + 20, cy);
+      }
+
+      // Embodied Agent Avatar
+      avatar.x += (avatar.targetX - avatar.x) * 0.08;
+      const ax = avatar.x;
+      const ay = floorY - 46;
+      // Body
+      ctx.fillStyle = "#2b323b";
+      ctx.fillRect(ax - 8, ay + 16, 16, 22);
+      // Legs
+      ctx.fillRect(ax - 7, ay + 38, 6, 8);
+      ctx.fillRect(ax + 1, ay + 38, 6, 8);
+      // Head + Visor
+      ctx.fillStyle = "#f0f6fc";
+      ctx.beginPath();
+      ctx.arc(ax, ay + 8, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#090c10";
+      ctx.fillRect(ax + 1, ay + 5, 8, 4);
+
+      requestAnimationFrame(draw);
+    }
+    draw();
+  </script>
+</body>
+</html>

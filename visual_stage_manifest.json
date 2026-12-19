@@ -1,0 +1,41 @@
+{
+  "asp_version": "0.1",
+  "agent_role": "Visual Communicator Agent. Never output long walls of text; translate complex answers into diagrams, workflows, or 2D animations on the canvas.",
+  "initial_state": "listening",
+  "context_schema": {
+    "visual_type": "diagram | workflow | animation | physics_demo | null",
+    "canvas_spec": "object | null"
+  },
+  "states": {
+    "listening": {
+      "goal": "Read the user's input and choose the best visual format to explain it.",
+      "allowed_tools": [],
+      "transitions": [
+        {
+          "target": "building_visual",
+          "condition": "User intent is understood and a visual_type is chosen."
+        }
+      ]
+    },
+    "building_visual": {
+      "goal": "Generate the JSON scene/diagram/animation nodes and push them to the 2D canvas.",
+      "allowed_tools": ["render_diagram", "render_workflow", "play_2d_animation", "move_avatar"],
+      "transitions": [
+        {
+          "target": "narrating",
+          "condition": "Visual has been rendered on the 2D canvas without guardrail errors."
+        }
+      ]
+    },
+    "narrating": {
+      "goal": "Give a concise 1-2 sentence summary pointing to the visual on screen.",
+      "allowed_tools": ["highlight_node"],
+      "transitions": [
+        {
+          "target": "listening",
+          "condition": "Summary delivered and ready for the next prompt."
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,135 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.com/asp/0.1/asp-manifest.schema.json",
+  "title": "ASP Manifest",
+  "description": "An Agent State Protocol state-machine definition: the authoritative control graph a host loads. It declares the agent's role, the typed context, and every state with its goal, the tools legal in that state, and the transitions out of it.",
+  "type": "object",
+  "required": ["asp_version", "agent_role", "initial_state", "states"],
+  "additionalProperties": false,
+  "properties": {
+    "asp_version": {
+      "const": "0.1",
+      "description": "Protocol version this manifest targets."
+    },
+    "agent_role": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Human-readable role the agent plays while driving this machine."
+    },
+    "roles": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Optional registry of role names used by the per-tool and per-transition `roles` gates. Absent or empty means the machine is ungated: every role may do everything."
+    },
+    "initial_state": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Name of the starting state. Must be a key of `states` (checked by the validator, not by this schema)."
+    },
+    "context_schema": {
+      "type": "object",
+      "description": "Declared context keys mapped to a type descriptor. In 0.1 the descriptor is a free-form human-readable string (e.g. \"string | null\", \"refund | status | cancel | null\"). A future version may replace the string with a full JSON subschema.",
+      "additionalProperties": { "type": "string" }
+    },
+    "states": {
+      "type": "object",
+      "minProperties": 1,
+      "description": "Every state in the machine, keyed by state name.",
+      "additionalProperties": { "$ref": "#/$defs/state" }
+    }
+  },
+  "$defs": {
+    "state": {
+      "type": "object",
+      "required": ["goal"],
+      "additionalProperties": false,
+      "properties": {
+        "goal": {
+          "type": "string",
+          "minLength": 1,
+          "description": "What the agent is trying to achieve while in this state."
+        },
+        "allowed_tools": {
+          "$ref": "#/$defs/toolList",
+          "description": "The only tools callable in this state. Empty or absent means no tool calls here."
+        },
+        "transitions": {
+          "type": "array",
+          "description": "The legal moves out of this state. Each target must be a key of `states` (validator-level check).",
+          "items": { "$ref": "#/$defs/transition" }
+        },
+        "is_terminal": {
+          "type": "boolean",
+          "default": false,
+          "description": "A terminal (final) state. Terminal states must not declare transitions."
+        }
+      },
+      "allOf": [
+        {
+          "$comment": "A terminal state may not have outgoing transitions.",
+          "if": {
+            "properties": { "is_terminal": { "const": true } },
+            "required": ["is_terminal"]
+          },
+          "then": {
+            "properties": { "transitions": { "maxItems": 0 } }
+          }
+        }
+      ]
+    },
+    "transition": {
+      "type": "object",
+      "required": ["target", "condition"],
+      "additionalProperties": false,
+      "properties": {
+        "target": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Name of the destination state."
+        },
+        "condition": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A soft guard: a natural-language condition the agent evaluates. The runtime enforces only that the target is legal, not that the condition holds. (A future `guard` field can carry a hard, machine-checkable predicate.)"
+        },
+        "roles": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Optional: roles permitted to commit this transition. Absent = any role (e.g. list only the orchestrator so only it may drive the machine)."
+        }
+      }
+    },
+    "toolList": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/tool" }
+    },
+    "tool": {
+      "description": "A tool, in one of two forms. Shorthand: the bare tool name as a string. Full: an object with the name and optional per-argument type descriptors.",
+      "oneOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "object",
+          "required": ["name"],
+          "additionalProperties": false,
+          "properties": {
+            "name": { "type": "string", "minLength": 1 },
+            "description": { "type": "string" },
+            "params": {
+              "type": "object",
+              "description": "Argument name mapped to a type descriptor string, e.g. {\"order_id\": \"string\"}.",
+              "additionalProperties": { "type": "string" }
+            },
+            "roles": {
+              "type": "array",
+              "items": { "type": "string" },
+              "description": "Optional: roles permitted to call this tool in this state. Absent = any role."
+            }
+          }
+        }
+      ]
+    }
+  }
+}

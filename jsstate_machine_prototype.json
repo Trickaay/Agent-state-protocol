@@ -1,0 +1,32 @@
+{
+  "id": "orderWorkflow",
+  "initial": "pending",
+  "states": {
+    "pending": {
+      "on": {
+        "PAY": "paid",
+        "CANCEL": "canceled"
+      }
+    },
+    "paid": {
+      "on": {
+        "SHIP": "shipped",
+        "REFUND": "refunded"
+      }
+    },
+    "shipped": {
+      "on": {
+        "DELIVER": "delivered"
+      }
+    },
+    "delivered": {
+      "type": "final"
+    },
+    "canceled": {
+      "type": "final"
+    },
+    "refunded": {
+      "type": "final"
+    }
+  }
+}

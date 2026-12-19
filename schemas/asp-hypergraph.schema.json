@@ -1,0 +1,153 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.com/asp/0.1/asp-hypergraph.schema.json",
+  "title": "ASP DRA Hypergraph",
+  "description": "The deterministic, invertible ASP variant: a DRA ternary hypergraph. It defines the ternary carrier (the traffic-light signals), the semantic fields (the grid's columns), the equivalence lexicon (the representation map from surface tokens to ternary signals, with canonical witnesses for invertibility), and the TVT operators (tensor-valued transitions whose guards are machine-checkable, not natural-language).",
+  "type": "object",
+  "required": ["carrier", "fields", "equivalence_lexicon", "tvt_transitions"],
+  "additionalProperties": false,
+  "properties": {
+    "carrier": {
+      "description": "The ternary carrier set in canonical order: the three traffic-light signals (-1 stop, 0 caution/neutral, +1 go). Fixed in 0.1.",
+      "const": [-1, 0, 1]
+    },
+    "fields": {
+      "type": "object",
+      "description": "The semantic fields — the columns of the traffic-light grid. Each field is one ternary dimension with a stable index and a human-readable meaning per signal.",
+      "minProperties": 1,
+      "additionalProperties": { "$ref": "#/$defs/field" }
+    },
+    "equivalence_lexicon": {
+      "type": "object",
+      "description": "Representation map rho: surface token -> the grid row (slot) it binds to, its ternary contribution to each field, and the lossless canonical form retained as a witness.",
+      "additionalProperties": { "$ref": "#/$defs/lexeme" }
+    },
+    "tvt_transitions": {
+      "type": "array",
+      "description": "Tensor-Valued Transition operators. Each contracts the state grid X into Y = sum(T * X), applies the closure law back onto the carrier, and fires its emitted transition + tool call when the guard's required signal is met.",
+      "items": { "$ref": "#/$defs/operator" }
+    }
+  },
+  "$defs": {
+    "ternary": {
+      "type": "integer",
+      "enum": [-1, 0, 1],
+      "description": "A traffic-light signal: -1 stop, 0 caution/neutral, +1 go."
+    },
+    "fieldSignals": {
+      "type": "object",
+      "description": "One row of the traffic-light grid: a map from field name to a ternary signal.",
+      "minProperties": 1,
+      "additionalProperties": { "$ref": "#/$defs/ternary" }
+    },
+    "signalGrid": {
+      "type": "object",
+      "description": "A full traffic-light grid: node name -> field name -> ternary signal. The live X and Y tensors of a DRA step are instances of this type (defined here for reuse by a future step-packet schema; not required by the manifest itself).",
+      "additionalProperties": { "$ref": "#/$defs/fieldSignals" }
+    },
+    "field": {
+      "type": "object",
+      "required": ["id", "meaning"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Stable column index of this field in the grid."
+        },
+        "meaning": {
+          "type": "object",
+          "description": "What each traffic-light signal means for this field.",
+          "required": ["-1", "0", "1"],
+          "additionalProperties": false,
+          "properties": {
+            "-1": { "type": "string" },
+            "0": { "type": "string" },
+            "1": { "type": "string" }
+          }
+        }
+      }
+    },
+    "lexeme": {
+      "type": "object",
+      "required": ["slot", "bindings", "canonical"],
+      "additionalProperties": false,
+      "properties": {
+        "slot": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The grid row / node this token binds to (e.g. verb_slot, entity_slot, modifier_slot)."
+        },
+        "bindings": {
+          "$ref": "#/$defs/fieldSignals",
+          "description": "This token's ternary contribution to each field (accumulated then projected back onto the carrier by the closure law)."
+        },
+        "canonical": {
+          "type": "string",
+          "description": "The lossless canonical form retained as a witness; what makes the mapping invertible."
+        }
+      }
+    },
+    "operator": {
+      "type": "object",
+      "required": ["id", "T_entries", "guard_condition", "emit"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "description": { "type": "string" },
+        "T_entries": {
+          "type": "array",
+          "minItems": 1,
+          "description": "Sparse tensor entries. Each contributes: Y[target_node][alpha] += weight * X[source_node][beta].",
+          "items": { "$ref": "#/$defs/tEntry" }
+        },
+        "guard_condition": { "$ref": "#/$defs/guard" },
+        "emit": { "$ref": "#/$defs/emit" }
+      }
+    },
+    "tEntry": {
+      "type": "object",
+      "required": ["target_node", "alpha", "source_node", "beta", "weight"],
+      "additionalProperties": false,
+      "properties": {
+        "target_node": { "type": "string", "minLength": 1, "description": "Destination node (grid row) of this contribution." },
+        "alpha": { "type": "string", "minLength": 1, "description": "Destination field (grid column)." },
+        "source_node": { "type": "string", "minLength": 1, "description": "Source node (grid row)." },
+        "beta": { "type": "string", "minLength": 1, "description": "Source field (grid column)." },
+        "weight": { "type": "integer", "description": "Integer weight; the summed result is projected back onto the carrier by the closure law." }
+      }
+    },
+    "guard": {
+      "type": "object",
+      "description": "A hard, machine-checkable guard: the operator fires only when the contracted signal equals required_sign.",
+      "required": ["target_node", "alpha", "required_sign"],
+      "additionalProperties": false,
+      "properties": {
+        "target_node": { "type": "string", "minLength": 1 },
+        "alpha": { "type": "string", "minLength": 1 },
+        "required_sign": {
+          "$ref": "#/$defs/ternary",
+          "description": "Y[target_node][alpha] must equal this for the operator to fire."
+        },
+        "exact_intent": {
+          "$ref": "#/$defs/ternary",
+          "description": "Optional extra condition: Y[target_node]['intent'] must also equal this."
+        }
+      }
+    },
+    "emit": {
+      "type": "object",
+      "required": ["transition_to", "tool_name", "requires_witness"],
+      "additionalProperties": false,
+      "properties": {
+        "transition_to": { "type": "string", "minLength": 1, "description": "The ASP state to move to when this operator fires." },
+        "tool_name": { "type": "string", "minLength": 1, "description": "The tool to call, with args reconstructed from the retained witnesses." },
+        "requires_witness": {
+          "type": "array",
+          "description": "Slots whose witnesses must be present before emitting (the identity / invertibility check).",
+          "items": { "type": "string" }
+        }
+      }
+    }
+  }
+}

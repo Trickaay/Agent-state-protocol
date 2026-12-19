@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.com/asp/0.1/asp-step.schema.json",
+  "title": "ASP Step",
+  "description": "Agent -> host. The agent's one move for this turn: optionally patch context, call one allowed tool, choose a transition, and/or speak to the user. Every action field may be null or absent (a step may, for example, only message the user).",
+  "type": "object",
+  "required": ["asp", "type", "seq"],
+  "additionalProperties": false,
+  "properties": {
+    "asp": {
+      "const": "0.1",
+      "description": "Protocol version."
+    },
+    "type": {
+      "const": "step",
+      "description": "Discriminator for the step packet."
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Sequence number; echoes the frame this step answers."
+    },
+    "context_patch": {
+      "type": ["object", "null"],
+      "description": "Partial update to context. Keys must already be declared in the manifest's context_schema (enforced by the runtime). Last-writer-wins per key in 0.1."
+    },
+    "tool_call": {
+      "anyOf": [
+        { "type": "null" },
+        { "$ref": "#/$defs/toolCall" }
+      ],
+      "description": "At most one tool call. Its name must be in the current frame's allowed_tools (enforced by the runtime)."
+    },
+    "transition_to": {
+      "type": ["string", "null"],
+      "description": "The chosen next state, or null to stay. Must be one of the current frame's available_transitions targets (enforced by the runtime)."
+    },
+    "message_to_user": {
+      "type": ["string", "null"],
+      "description": "Natural-language message to surface to the user this turn, or null."
+    }
+  },
+  "$defs": {
+    "toolCall": {
+      "type": "object",
+      "required": ["name", "args"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "args": {
+          "type": "object",
+          "description": "Argument object for the tool. Keys/types should match the tool's declared params."
+        }
+      }
+    }
+  }
+}

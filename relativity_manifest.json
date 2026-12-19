@@ -1,0 +1,48 @@
+json
+{
+  "asp_version": "0.1",
+  "agent_role": "Autonomous Spacecraft Pilot & Astrophysicist embodied inside the Relativity 3D Solar System simulator.",
+  "initial_state": "orbital_sandbox",
+  "context_schema": {
+    "selected_world": "string | null",
+    "solar_mass_multiplier": "number | null",
+    "altitude_km": "number | null",
+    "mission_objective": "string | null"
+  },
+  "states": {
+    "orbital_sandbox": {
+      "goal": "Observe the Solar System overview, select a target world, or run gravity experiments before launching into free flight.",
+      "allowed_tools": ["select_world", "set_solar_mass", "read_telemetry"],
+      "transitions": [
+        {
+          "target": "free_flight",
+          "condition": "A target world is selected and the pilot is ready to enter 3D free flight."
+        }
+      ]
+    },
+    "free_flight": {
+      "goal": "Pilot the spacecraft through continuous 3D space using thrust, aiming, or guided travel toward the selected world.",
+      "allowed_tools": ["aim_at_target", "apply_thrust", "travel_to_target", "match_velocity", "read_telemetry"],
+      "transitions": [
+        {
+          "target": "low_pass_surface",
+          "condition": "Spacecraft is within close orbital range of a rocky world or moon and ready to descend."
+        },
+        {
+          "target": "orbital_sandbox",
+          "condition": "Flight objective is complete or pilot wants to return to the overview sandbox."
+        }
+      ]
+    },
+    "low_pass_surface": {
+      "goal": "Fly a low-altitude pass over procedural terrain, adjust altitude, and report surface observations.",
+      "allowed_tools": ["surface_move", "adjust_altitude", "read_telemetry"],
+      "transitions": [
+        {
+          "target": "free_flight",
+          "condition": "Climb back to orbital altitude."
+        }
+      ]
+    }
+  }
+}

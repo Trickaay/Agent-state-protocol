@@ -1,0 +1,44 @@
+{
+  "asp_version": "0.1",
+  "agent_role": "Data Pipeline",
+  "roles": ["orchestrator", "worker"],
+  "initial_state": "collecting",
+  "context_schema": {
+    "rows": "int | null",
+    "result": "number | null"
+  },
+  "states": {
+    "collecting": {
+      "goal": "Worker gathers the raw data; the orchestrator decides when enough has been collected to move on.",
+      "allowed_tools": [
+        { "name": "gather_data", "roles": ["worker"], "params": { "source": "string" } },
+        { "name": "ping" }
+      ],
+      "transitions": [
+        {
+          "target": "processing",
+          "condition": "Enough rows have been collected.",
+          "roles": ["orchestrator"]
+        }
+      ]
+    },
+    "processing": {
+      "goal": "Worker computes the result; the orchestrator closes the job out.",
+      "allowed_tools": [
+        { "name": "compute", "roles": ["worker"], "params": {} }
+      ],
+      "transitions": [
+        {
+          "target": "done",
+          "condition": "The result has been computed.",
+          "roles": ["orchestrator"]
+        }
+      ]
+    },
+    "done": {
+      "goal": "Report the result and close.",
+      "allowed_tools": [],
+      "is_terminal": true
+    }
+  }
+}

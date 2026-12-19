@@ -1,0 +1,17 @@
+json
+{
+  "name": "asp-runtime",
+  "version": "0.1.0",
+  "description": "Agent State Protocol (ASP) deterministic state machine runtime for Claude Code."
+}
+Use code with caution.
+.mcp.json
+json
+{
+  "mcpServers": {
+    "asp": {
+      "command": "python3",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/asp_runtime.py", "${CLAUDE_PLUGIN_ROOT}/manifest.json"]
+    }
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "asp": "0.1",
+  "type": "step",
+  "seq": 1,
+  "context_patch": {"issue_type": "refund"},
+  "tool_call": {"name": "get_order_details", "args": {"order_id": "ORD-9921"}},
+  "transition_to": null,
+  "message_to_user": null
+}

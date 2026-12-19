@@ -1,0 +1,16 @@
+{
+  "asp": "0.1",
+  "type": "frame",
+  "seq": 1,
+  "current_state": "verify_order",
+  "goal": "Look up the order details and confirm the current status with the user.",
+  "context": {"order_id": "ORD-9921", "issue_type": "refund"},
+  "allowed_tools": [
+    {"name": "get_order_details", "params": {"order_id": "string"}}
+  ],
+  "available_transitions": [
+    {"target": "process_refund", "condition": "Order status is 'paid' or 'delivered' AND user explicitly asks for a refund."},
+    {"target": "cancel_order", "condition": "Order status is 'pending' AND user wants to cancel."},
+    {"target": "wrap_up", "condition": "Order cannot be modified or user only wanted a status check."}
+  ]
+}
